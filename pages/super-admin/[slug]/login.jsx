@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/router';
-import { Shield, ArrowRight, Lock, Eye, EyeOff, Server, CheckCircle2 } from 'lucide-react';
+import { Shield, ArrowRight, Lock, Eye, EyeOff, CheckCircle2 } from 'lucide-react';
 import Button from '../../../components/Button';
 import Input from '../../../components/Input';
 import { useAuth } from '../../../utils/AuthContext';
@@ -155,14 +155,10 @@ const SuperAdminLogin = ({ validSlug }) => {
             </button>
           </form>
 
-          <div className="mt-6 pt-5 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
+          <div className="mt-6 pt-5 border-t border-slate-800 flex items-center justify-center text-[11px] text-slate-400">
             <span className="flex items-center space-x-1">
               <Shield className="w-3.5 h-3.5 text-blue-400" />
               <span>Encrypted Session</span>
-            </span>
-            <span className="flex items-center space-x-1">
-              <Server className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="text-emerald-400 font-medium">Production Node</span>
             </span>
           </div>
         </div>
