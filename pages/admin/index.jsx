@@ -43,6 +43,7 @@ import { useRouter } from 'next/router';
 import Card from '../../components/Card';
 import Button from '../../components/Button';
 import Input from '../../components/Input';
+import AdminChangePasswordModal from '../../components/AdminChangePasswordModal';
 import { useAuth } from '../../utils/AuthContext';
 import {
   ALL_NAVIGATION_MENUS,
@@ -1281,7 +1282,7 @@ const AdminUsersPage = () => {
                       title="Change Your Administrator Password"
                     >
                       <Key className="w-3.5 h-3.5 text-sky-300" />
-                      <span className="hidden sm:inline">Password</span>
+                      <span className="hidden sm:inline">Change Password</span>
                     </button>
                   )}
 
@@ -1289,7 +1290,11 @@ const AdminUsersPage = () => {
                     type="button"
                     onClick={async () => {
                       if (logout) await logout();
-                      router.push('/login');
+                      if (typeof window !== 'undefined') {
+                        window.location.href = '/login';
+                      } else {
+                        router.push('/login');
+                      }
                     }}
                     className="inline-flex items-center space-x-1.5 px-3.5 py-1.5 rounded-lg bg-[#E31837] hover:bg-red-700 text-xs font-bold text-white shadow-sm transition-all"
                   >
@@ -3700,99 +3705,25 @@ const AdminUsersPage = () => {
           {/* ========================================================= */}
           {/* MODAL: ADMIN PASSWORD CHANGE                              */}
           {/* ========================================================= */}
-          {showAdminPassModal && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-60 p-4 animate-fade-in">
-              <div className="bg-white rounded-card shadow-bank-lg max-w-md w-full p-6 relative border-t-4 border-[#012169]">
-                <div className="flex justify-between items-center pb-4 border-b border-neutral-200 mb-4">
-                  <div className="flex items-center space-x-2.5">
-                    <div className="w-9 h-9 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-[#012169]">
-                      <Key className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h3 className="text-lg font-bold text-[#012169]">
-                        {isFirstLoginPrompt
-                          ? 'Welcome! Set Your New Password'
-                          : 'Change Administrator Password'}
-                      </h3>
-                      <p className="text-xs text-neutral-500">
-                        Update your administrator login password
-                      </p>
-                    </div>
-                  </div>
-                  {!isFirstLoginPrompt && (
-                    <button
-                      type="button"
-                      onClick={() => setShowAdminPassModal(false)}
-                      className="text-neutral-400 hover:text-neutral-600"
-                    >
-                      <X className="w-5 h-5" />
-                    </button>
-                  )}
-                </div>
-
-                <form onSubmit={handleAdminSelfPasswordChange} className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                      New Password *
-                    </label>
-                    <Input
-                      type="password"
-                      required
-                      minLength={6}
-                      placeholder="Enter new password (min. 6 characters)"
-                      value={adminPassForm.newPassword}
-                      onChange={(e) =>
-                        setAdminPassForm({ ...adminPassForm, newPassword: e.target.value })
-                      }
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                      Confirm New Password *
-                    </label>
-                    <Input
-                      type="password"
-                      required
-                      minLength={6}
-                      placeholder="Re-enter your new password"
-                      value={adminPassForm.confirmPassword}
-                      onChange={(e) =>
-                        setAdminPassForm({ ...adminPassForm, confirmPassword: e.target.value })
-                      }
-                    />
-                  </div>
-
-                  <div className="flex justify-end gap-2.5 pt-4 border-t border-neutral-200">
-                    {isFirstLoginPrompt ? (
-                      <Button
-                        variant="secondary"
-                        type="button"
-                        disabled={changingAdminPass}
-                        onClick={handleDismissFirstLoginPass}
-                        className="text-xs"
-                      >
-                        Keep Current Password
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="secondary"
-                        type="button"
-                        disabled={changingAdminPass}
-                        onClick={() => setShowAdminPassModal(false)}
-                        className="text-xs"
-                      >
-                        Cancel
-                      </Button>
-                    )}
-                    <Button type="submit" disabled={changingAdminPass} className="text-xs">
-                      {changingAdminPass ? 'Updating...' : 'Save New Password'}
-                    </Button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          )}
+          <AdminChangePasswordModal
+            isOpen={showAdminPassModal}
+            onClose={() => {
+              setShowAdminPassModal(false);
+              setIsFirstLoginPrompt(false);
+            }}
+            isFirstLoginPrompt={isFirstLoginPrompt}
+            userEmail={user?.email || ''}
+            onSuccess={(data) => {
+              if (data?.user && updateUser) {
+                updateUser({ ...data.user, mustChangePassword: false });
+              }
+              if (data?.user?.adminPermissions) {
+                setLivePermissions(data.user.adminPermissions);
+              }
+              setIsFirstLoginPrompt(false);
+            }}
+            onDismissFirstLogin={handleDismissFirstLoginPass}
+          />
         </>
       )}
     </div>

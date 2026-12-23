@@ -1,4 +1,4 @@
-import { getBankData } from '../../../../lib/db.js';
+import { getBankData, resolveAdminContext, getWebsiteStatusSetting } from '../../../../lib/db.js';
 import { getSessionFromRequest } from '../../../../lib/security.js';
 import { promises as fs } from 'fs';
 import path from 'path';
@@ -51,6 +51,23 @@ export async function GET(request) {
       });
     }
 
+    // Strict tenant isolation when an admin requests a client user's data
+    if (session.role === 'admin' || session.role === 'superadmin') {
+      const ctx = resolveAdminContext(session, data);
+      if (!ctx.valid) {
+        return new Response(JSON.stringify({ message: ctx.error || 'Unauthorized.' }), {
+          status: ctx.status || 401,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (user.id !== session.id && !ctx.canAccessUser(user)) {
+        return new Response(JSON.stringify({ message: 'Forbidden: You can only access data for users you onboarded.' }), {
+          status: 403,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+    }
+
     // Active session revocation check for non-admin accounts
     if (session.role !== 'admin' && session.role !== 'superadmin') {
       if (user.status === 'flagged') {
@@ -82,16 +99,21 @@ export async function GET(request) {
     const primaryAccount = accounts[0] || null;
 
     let showSpendingOverview = true;
-    try {
-      const statusFile = path.join(process.cwd(), 'websiteStatus.json');
-      const raw = await fs.readFile(statusFile, 'utf8');
-      const parsed = JSON.parse(raw);
-      if (typeof parsed.showSpendingOverview === 'boolean') {
-        showSpendingOverview = parsed.showSpendingOverview;
-      }
-    } catch (_) {
-      if (globalThis.__WEBSITE_STATUS__ && typeof globalThis.__WEBSITE_STATUS__.showSpendingOverview === 'boolean') {
-        showSpendingOverview = globalThis.__WEBSITE_STATUS__.showSpendingOverview;
+    const dbWebsiteStatus = await getWebsiteStatusSetting();
+    if (dbWebsiteStatus && typeof dbWebsiteStatus.showSpendingOverview === 'boolean') {
+      showSpendingOverview = dbWebsiteStatus.showSpendingOverview;
+    } else {
+      try {
+        const statusFile = path.join(process.cwd(), 'websiteStatus.json');
+        const raw = await fs.readFile(statusFile, 'utf8');
+        const parsed = JSON.parse(raw);
+        if (typeof parsed.showSpendingOverview === 'boolean') {
+          showSpendingOverview = parsed.showSpendingOverview;
+        }
+      } catch (_) {
+        if (globalThis.__WEBSITE_STATUS__ && typeof globalThis.__WEBSITE_STATUS__.showSpendingOverview === 'boolean') {
+          showSpendingOverview = globalThis.__WEBSITE_STATUS__.showSpendingOverview;
+        }
       }
     }
 

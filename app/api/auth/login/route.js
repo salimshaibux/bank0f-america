@@ -11,6 +11,7 @@ import {
   verifyTwoFactorCode,
   hashTwoFactorCode,
   getAdminSecretSlug,
+  getRegularAdminSecretSlug,
   createTwoFactorChallenge,
   verifyTwoFactorChallenge,
   verifyRequestOrigin,
@@ -109,8 +110,10 @@ export async function POST(request) {
 
     const ADMIN_EMAIL = process.env.ADMIN_EMAIL || getEnvVar('ADMIN_EMAIL');
     const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || getEnvVar('ADMIN_PASSWORD');
-    // Admin slug must be explicitly configured in environment; no hardcoded fallback
+    // Admin slugs must be explicitly configured in environment; no hardcoded fallbacks
     const configuredSlug = getAdminSecretSlug() || getEnvVar('ADMIN_SECRET_SLUG') || null;
+    const configuredRegularAdminSlug =
+      getRegularAdminSecretSlug() || getEnvVar('ADMIN_PORTAL_SECRET_SLUG') || null;
     const isProd = process.env.NODE_ENV === 'production';
 
     // -------------------------------------------------------------------------
@@ -133,7 +136,7 @@ export async function POST(request) {
 
       const user = { id: 'admin-1', name: 'Super Administrator', email: ADMIN_EMAIL, role: 'superadmin' };
       const sessionToken = await createSessionToken(user);
-      const cookieHeader = `session_token=${sessionToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${7 * 24 * 3600}; ${isProd ? 'Secure;' : ''}`;
+      const cookieHeader = `session_token=${sessionToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30 * 60}; ${isProd ? 'Secure;' : ''}`;
 
       return new Response(JSON.stringify({ user }), {
         status: 200,
@@ -187,9 +190,9 @@ export async function POST(request) {
         }
       }
 
-      // If user is an onboarded admin and provided an adminSlug, verify it matches
-      if (dbUser.role === 'admin' && adminSlug) {
-        if (!configuredSlug || adminSlug !== configuredSlug) {
+      // If user is an onboarded admin, strictly require the dedicated regular-admin secret slug
+      if (dbUser.role === 'admin') {
+        if (!configuredRegularAdminSlug || !adminSlug || adminSlug !== configuredRegularAdminSlug) {
           recordFailedAttempt(`ip:${clientIp}`);
           recordFailedAttempt(`account:${normalizedEmail}`);
           return new Response(JSON.stringify({ message: 'Invalid credentials.' }), {
@@ -309,7 +312,7 @@ export async function POST(request) {
         tokenVersion: Number(dbUser.tokenVersion) || 1,
       });
 
-      const cookieHeader = `session_token=${sessionToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${7 * 24 * 3600}; ${isProd ? 'Secure;' : ''}`;
+      const cookieHeader = `session_token=${sessionToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30 * 60}; ${isProd ? 'Secure;' : ''}`;
 
       return new Response(JSON.stringify({ user: sessionUser }), {
         status: 200,

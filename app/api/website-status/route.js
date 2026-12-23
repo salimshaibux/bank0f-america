@@ -2,6 +2,7 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '../../../lib/security.js';
+import { getWebsiteStatusSetting, saveWebsiteStatusSetting } from '../../../lib/db.js';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -35,23 +36,35 @@ const initializeStatusFile = async () => {
 
 initializeStatusFile();
 
+async function readCurrentWebsiteStatus() {
+  const dbStatus = await getWebsiteStatusSetting();
+  if (dbStatus) {
+    globalThis.__WEBSITE_STATUS__ = dbStatus;
+    return dbStatus;
+  }
+
+  try {
+    const fileContents = await fs.readFile(WEBSITE_STATUS_FILE, 'utf8');
+    const fileStatus = JSON.parse(fileContents || '{}');
+    const status = {
+      isOpen: typeof fileStatus.isOpen === 'boolean' ? fileStatus.isOpen : true,
+      showSpendingOverview: typeof fileStatus.showSpendingOverview === 'boolean' ? fileStatus.showSpendingOverview : true,
+      updatedAt: fileStatus.updatedAt || new Date().toISOString(),
+    };
+    globalThis.__WEBSITE_STATUS__ = status;
+    return status;
+  } catch (_) {
+    if (globalThis.__WEBSITE_STATUS__) {
+      return globalThis.__WEBSITE_STATUS__;
+    }
+  }
+
+  return { isOpen: true, showSpendingOverview: true, updatedAt: new Date().toISOString() };
+}
+
 export async function GET() {
   try {
-    let status = { isOpen: true, showSpendingOverview: true, updatedAt: new Date().toISOString() };
-    try {
-      const fileContents = await fs.readFile(WEBSITE_STATUS_FILE, 'utf8');
-      const fileStatus = JSON.parse(fileContents || '{}');
-      status = {
-        isOpen: typeof fileStatus.isOpen === 'boolean' ? fileStatus.isOpen : true,
-        showSpendingOverview: typeof fileStatus.showSpendingOverview === 'boolean' ? fileStatus.showSpendingOverview : true,
-        updatedAt: fileStatus.updatedAt || new Date().toISOString(),
-      };
-      globalThis.__WEBSITE_STATUS__ = status;
-    } catch (_) {
-      if (globalThis.__WEBSITE_STATUS__) {
-        status = globalThis.__WEBSITE_STATUS__;
-      }
-    }
+    const status = await readCurrentWebsiteStatus();
 
     return new Response(JSON.stringify(status), {
       status: 200,
@@ -75,7 +88,7 @@ export async function GET() {
   }
 }
 
-export async function PUT(request) {
+async function handleUpdateWebsiteStatus(request) {
   try {
     const auth = await requireAdmin(request);
     if (!auth.authorized) {
@@ -86,22 +99,27 @@ export async function PUT(request) {
     }
 
     const body = await request.json();
-    const current = globalThis.__WEBSITE_STATUS__ || { isOpen: true, showSpendingOverview: true };
+    const current = await readCurrentWebsiteStatus();
 
     const newIsOpen = typeof body.isOpen === 'boolean' ? body.isOpen : current.isOpen;
-    const newShowSpending = typeof body.showSpendingOverview === 'boolean' ? body.showSpendingOverview : (typeof current.showSpendingOverview === 'boolean' ? current.showSpendingOverview : true);
+    const newShowSpending =
+      typeof body.showSpendingOverview === 'boolean'
+        ? body.showSpendingOverview
+        : typeof current.showSpendingOverview === 'boolean'
+          ? current.showSpendingOverview
+          : true;
 
-    const newStatus = {
+    const newStatus = await saveWebsiteStatusSetting({
       isOpen: newIsOpen,
       showSpendingOverview: newShowSpending,
       updatedAt: new Date().toISOString(),
-    };
+    });
     globalThis.__WEBSITE_STATUS__ = newStatus;
 
     try {
       await fs.writeFile(WEBSITE_STATUS_FILE, JSON.stringify(newStatus, null, 2));
-    } catch (fsErr) {
-      console.error('Error writing websiteStatus.json:', fsErr);
+    } catch (_) {
+      // Read-only filesystem in serverless environments (e.g. Vercel); DB holds authoritative state.
     }
 
     revalidatePath('/', 'layout');
@@ -123,4 +141,12 @@ export async function PUT(request) {
       },
     });
   }
+}
+
+export async function PUT(request) {
+  return handleUpdateWebsiteStatus(request);
+}
+
+export async function POST(request) {
+  return handleUpdateWebsiteStatus(request);
 }

@@ -77,8 +77,18 @@ export async function POST(request) {
       );
     }
 
-    if (currentPassword !== undefined && String(currentPassword).trim() !== '') {
-      const isCurrentValid = await verifyPassword(String(currentPassword).trim(), currentAdmin.password);
+    const requiresCurrentPassword = currentAdmin.mustChangePassword !== true;
+    const providedCurrentPassword = currentPassword !== undefined ? String(currentPassword).trim() : '';
+
+    if (requiresCurrentPassword && !providedCurrentPassword) {
+      return new Response(
+        JSON.stringify({ message: 'Current password is required.' }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    if (providedCurrentPassword) {
+      const isCurrentValid = await verifyPassword(providedCurrentPassword, currentAdmin.password);
       if (!isCurrentValid) {
         return new Response(
           JSON.stringify({ message: 'Current password is incorrect.' }),
@@ -113,7 +123,7 @@ export async function POST(request) {
       role: updatedAdmin.role,
       tokenVersion: nextTokenVersion,
     });
-    const cookieHeader = `session_token=${newSessionToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${7 * 24 * 3600}; ${isProd ? 'Secure;' : ''}`;
+    const cookieHeader = `session_token=${newSessionToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30 * 60}; ${isProd ? 'Secure;' : ''}`;
 
     return new Response(
       JSON.stringify({

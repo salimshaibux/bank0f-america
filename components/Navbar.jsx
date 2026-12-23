@@ -6,11 +6,16 @@ const Navbar = ({ user, onLogout }) => {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const router = useRouter();
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    setShowProfileMenu(false);
     if (onLogout) {
-      onLogout();
+      await onLogout();
     }
-    router.push('/login');
+    if (typeof window !== 'undefined') {
+      window.location.href = '/login';
+    } else {
+      router.push('/login');
+    }
   };
 
   const handleToggleSidebar = () => {

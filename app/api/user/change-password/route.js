@@ -78,7 +78,7 @@ export async function POST(request) {
       tokenVersion: newTokenVersion,
     });
 
-    const cookieHeader = `session_token=${newSessionToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${7 * 24 * 3600}; ${isProd ? 'Secure;' : ''}`;
+    const cookieHeader = `session_token=${newSessionToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30 * 60}; ${isProd ? 'Secure;' : ''}`;
 
     return new Response(
       JSON.stringify({

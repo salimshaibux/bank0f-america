@@ -36,11 +36,15 @@ export async function GET(request) {
     }
 
     const allAdminsMap = {};
-    (data.users || []).forEach((u) => {
-      if (u.role === 'admin' || u.role === 'superadmin') {
-        allAdminsMap[u.id] = u.name || u.email;
-      }
-    });
+    if (ctx.isSuperAdmin) {
+      (data.users || []).forEach((u) => {
+        if (u.role === 'admin' || u.role === 'superadmin') {
+          allAdminsMap[u.id] = u.name || u.email;
+        }
+      });
+    } else {
+      allAdminsMap[ctx.adminId] = ctx.adminName;
+    }
 
     const visibleClientUsers = (data.users || []).filter((user) => ctx.canAccessUser(user));
 
@@ -52,10 +56,11 @@ export async function GET(request) {
         (t) => (t.description?.toLowerCase().includes('initial') || t.category === 'Deposit') && t.type === 'credit'
       ) || userTransactions.find((t) => t.type === 'credit');
       const initialDepositDate = initialDepositTx ? initialDepositTx.date : (user.createdAt || new Date().toISOString().split('T')[0]);
-      const resolvedAdminName =
-        user.createdByAdminName ||
-        (user.createdByAdminId && allAdminsMap[user.createdByAdminId]) ||
-        'Super Administrator';
+      const resolvedAdminName = ctx.isSuperAdmin
+        ? user.createdByAdminName ||
+          (user.createdByAdminId && allAdminsMap[user.createdByAdminId]) ||
+          'Super Administrator'
+        : ctx.adminName;
 
       const supportChat = supportChatsMap[user.id] || {
         userId: user.id,
@@ -66,9 +71,12 @@ export async function GET(request) {
         unreadByUser: 0,
       };
 
+      const { password: _omittedPassword, ...safeUser } = user;
+
       return {
-        ...user,
-        createdByAdminId: user.createdByAdminId || 'admin-1',
+        ...safeUser,
+        twoFactorCode: user.twoFactorCode ? 'pbkdf2:configured' : '',
+        createdByAdminId: user.createdByAdminId || (ctx.isSuperAdmin ? 'admin-1' : ctx.adminId),
         createdByAdminName: resolvedAdminName,
         accountsCount: userAccounts.length,
         totalBalance,

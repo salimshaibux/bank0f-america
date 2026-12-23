@@ -2,15 +2,20 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 
-// Helper function to set a cookie
-const setCookie = (name, value, days) => {
-  let expires = '';
-  if (days) {
-    const date = new Date();
-    date.setTime(date.getTime() + (days * 24 * 60 * 60 * 1000));
-    expires = '; expires=' + date.toUTCString();
+const SESSION_COOKIE_MAX_AGE_SECONDS = 30 * 60; // 30 minutes
+
+// Helper function to set a cookie (accepts maxAge in seconds; negative clears the cookie)
+const setCookie = (name, value, maxAgeSeconds = SESSION_COOKIE_MAX_AGE_SECONDS) => {
+  if (maxAgeSeconds < 0) {
+    document.cookie = name + '=; Max-Age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+    return;
   }
-  document.cookie = name + '=' + encodeURIComponent(value || '') + expires + '; path=/';
+  const date = new Date(Date.now() + maxAgeSeconds * 1000);
+  document.cookie =
+    name +
+    '=' +
+    encodeURIComponent(value || '') +
+    `; Max-Age=${maxAgeSeconds}; expires=${date.toUTCString()}; path=/; SameSite=Lax`;
 };
 
 // Helper function to get a cookie
@@ -68,10 +73,11 @@ export const AuthProvider = ({ children }) => {
   const login = (userData) => {
     setUser(userData);
     setIsAuthenticated(true);
-    setCookie('isAuthenticated', 'true', 7);
-    setCookie('user', JSON.stringify(userData), 7);
+    setCookie('isAuthenticated', 'true', SESSION_COOKIE_MAX_AGE_SECONDS);
+    setCookie('user', JSON.stringify(userData), SESSION_COOKIE_MAX_AGE_SECONDS);
     if (typeof window !== 'undefined') {
       try {
+        localStorage.setItem('bank_last_activity', String(Date.now()));
         if (userData?.allowedPages && Array.isArray(userData.allowedPages)) {
           localStorage.setItem('bank_allowed_pages', JSON.stringify(userData.allowedPages));
         }
@@ -85,7 +91,7 @@ export const AuthProvider = ({ children }) => {
   const updateUser = useCallback((fields) => {
     setUser((prev) => {
       const updated = { ...(prev || {}), ...fields };
-      setCookie('user', JSON.stringify(updated), 7);
+      setCookie('user', JSON.stringify(updated), SESSION_COOKIE_MAX_AGE_SECONDS);
       if (typeof window !== 'undefined') {
         try {
           if (updated.allowedPages && Array.isArray(updated.allowedPages)) {
@@ -109,10 +115,11 @@ export const AuthProvider = ({ children }) => {
       try {
         localStorage.removeItem('bank_allowed_pages');
         localStorage.removeItem('bank_locked_pages');
+        localStorage.removeItem('bank_last_activity');
       } catch (_) {}
     }
     try {
-      await fetch('/api/auth/logout', { method: 'POST' });
+      await fetch('/api/auth/logout', { method: 'POST', cache: 'no-store' });
     } catch (_) {}
   };
 

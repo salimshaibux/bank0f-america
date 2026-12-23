@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { verifySessionToken, getAdminSecretSlug } from './lib/security.js';
+import { verifySessionToken, getAdminSecretSlug, getRegularAdminSecretSlug } from './lib/security.js';
 
 export async function middleware(request) {
   const { pathname } = request.nextUrl;
@@ -16,22 +16,18 @@ export async function middleware(request) {
   const isAuthenticated = Boolean(session);
   const userRole = session?.role || null;
 
-  // The secret super-admin slug (strictly from environment, no hardcoded fallbacks)
+  // Secret slugs strictly from environment (no hardcoded fallbacks)
   const secretSlug = getAdminSecretSlug();
-
-  // Redirect legacy /admin/[secretSlug]/* to /super-admin/[secretSlug]/login
-  if (
-    secretSlug &&
-    (pathname === `/admin/${secretSlug}` || pathname === `/admin/${secretSlug}/login`)
-  ) {
-    return NextResponse.redirect(new URL(`/super-admin/${secretSlug}/login`, request.url));
-  }
+  const regularAdminSlug = getRegularAdminSecretSlug();
 
   const isSuperAdminLogin = Boolean(
     secretSlug &&
       (pathname === `/super-admin/${secretSlug}/login` || pathname === `/super-admin/${secretSlug}`)
   );
-  const isRegularAdminLogin = pathname === '/admin/login';
+  const isRegularAdminLogin = Boolean(
+    regularAdminSlug &&
+      (pathname === `/admin/${regularAdminSlug}/login` || pathname === `/admin/${regularAdminSlug}`)
+  );
 
   // Fetch live website status from the status API
   let websiteIsOpen = true;
@@ -118,7 +114,7 @@ export async function middleware(request) {
     }
   }
 
-  // Protect all /admin routes (excluding /admin/login)
+  // Protect all /admin routes (excluding the secret regular-admin login route)
   if (pathname.startsWith('/admin') && !isRegularAdminLogin) {
     if (!isAuthenticated || !isAdminRole) {
       return NextResponse.rewrite(new URL('/404', request.url));

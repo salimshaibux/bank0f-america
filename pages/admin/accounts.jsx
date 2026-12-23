@@ -15,10 +15,12 @@ import {
   AlertCircle,
   LogOut,
   Building2,
+  Key,
 } from 'lucide-react';
 import Card from '../../components/Card';
 import Button from '../../components/Button';
 import Input from '../../components/Input';
+import AdminChangePasswordModal from '../../components/AdminChangePasswordModal';
 import { useAuth } from '../../utils/AuthContext';
 import { DEFAULT_ADMIN_PERMISSIONS, hasAdminPermission } from '../../lib/navigationConfig.js';
 
@@ -34,6 +36,7 @@ const AdminAccountsPage = () => {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [websiteOpen, setWebsiteOpen] = useState(true);
+  const [showAdminPassModal, setShowAdminPassModal] = useState(false);
 
   // Edit balance modal
   const [showBalanceModal, setShowBalanceModal] = useState(false);
@@ -284,11 +287,26 @@ const AdminAccountsPage = () => {
                 </span>
               </div>
 
+              {!isSuperAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setShowAdminPassModal(true)}
+                  className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-semibold text-white transition-all"
+                  title="Change Your Administrator Password"
+                >
+                  <Key className="w-3.5 h-3.5 text-sky-300" />
+                  <span className="hidden sm:inline">Change Password</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={async () => {
                   if (logout) await logout();
-                  router.push('/login');
+                  if (typeof window !== 'undefined') {
+                    window.location.href = '/login';
+                  } else {
+                    router.push('/login');
+                  }
                 }}
                 className="inline-flex items-center space-x-1.5 px-3.5 py-1.5 rounded-lg bg-[#E31837] hover:bg-red-700 text-xs font-bold text-white shadow-sm transition-all"
               >
@@ -625,6 +643,20 @@ const AdminAccountsPage = () => {
           </div>
         </div>
       )}
+
+      <AdminChangePasswordModal
+        isOpen={showAdminPassModal}
+        onClose={() => setShowAdminPassModal(false)}
+        userEmail={user?.email || ''}
+        onSuccess={(data) => {
+          if (data?.user && updateUser) {
+            updateUser({ ...data.user, mustChangePassword: false });
+          }
+          if (data?.user?.adminPermissions) {
+            setLivePermissions(data.user.adminPermissions);
+          }
+        }}
+      />
     </div>
   );
 };

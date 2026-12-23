@@ -55,12 +55,6 @@ const SuperAdminLogin = ({ validSlug }) => {
         router.push('/super-admin');
         return;
       }
-      if (data.user && data.user.role === 'admin') {
-        login(data.user);
-        setLoading(false);
-        router.push('/admin');
-        return;
-      }
       setError('You do not have Super Administrator privileges.');
       setLoading(false);
     } catch {

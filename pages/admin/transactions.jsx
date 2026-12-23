@@ -3,38 +3,40 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { 
-  Users, 
-  CreditCard, 
-  History, 
-  CheckCircle, 
-  AlertCircle, 
-  Search, 
-  Power, 
-  PowerOff, 
-  Shield, 
-  PlusCircle, 
-  ArrowDownRight, 
-  ArrowUpRight, 
-  Edit2, 
-  Trash2, 
+import {
+  Users,
+  CreditCard,
+  History,
+  CheckCircle,
+  AlertCircle,
+  Search,
+  Power,
+  PowerOff,
+  Shield,
+  PlusCircle,
+  ArrowDownRight,
+  ArrowUpRight,
+  Edit2,
+  Trash2,
   X,
   DollarSign,
   Eye,
   EyeOff,
   TrendingUp,
-  LogOut
+  LogOut,
+  Key
 } from 'lucide-react';
 import Card from '../../components/Card';
 import Button from '../../components/Button';
 import Input from '../../components/Input';
+import AdminChangePasswordModal from '../../components/AdminChangePasswordModal';
 import { useAuth } from '../../utils/AuthContext';
 import { DEFAULT_ADMIN_PERMISSIONS, hasAdminPermission } from '../../lib/navigationConfig.js';
 
 const AdminTransactionsPage = () => {
   const router = useRouter();
   const { user, logout, updateUser, loading: authLoading } = useAuth();
-  
+
   const isSuperAdmin = user?.role === 'superadmin';
   const isAnyAdmin = user?.role === 'admin' || user?.role === 'superadmin';
 
@@ -43,6 +45,7 @@ const AdminTransactionsPage = () => {
   const [livePermissions, setLivePermissions] = useState(null);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [showAdminPassModal, setShowAdminPassModal] = useState(false);
   const [websiteOpen, setWebsiteOpen] = useState(true);
   const [showSpendingOverview, setShowSpendingOverview] = useState(true);
   const [loadingSpendingToggle, setLoadingSpendingToggle] = useState(false);
@@ -87,7 +90,7 @@ const AdminTransactionsPage = () => {
 
   useEffect(() => {
     if (!authLoading && (!user || !isAnyAdmin)) {
-      router.push('/404');
+      router.replace('/login');
     }
   }, [user, router, authLoading, isAnyAdmin]);
 
@@ -297,11 +300,26 @@ const AdminTransactionsPage = () => {
                 <span className="text-blue-100 font-medium">Portal:</span>
                 <span className="font-bold">{websiteOpen ? 'ONLINE' : 'LOCKED (404)'}</span>
               </div>
+              {!isSuperAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setShowAdminPassModal(true)}
+                  className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-semibold text-white transition-all"
+                  title="Change Your Administrator Password"
+                >
+                  <Key className="w-3.5 h-3.5 text-sky-300" />
+                  <span className="hidden sm:inline">Change Password</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={async () => {
                   if (logout) await logout();
-                  router.push('/login');
+                  if (typeof window !== 'undefined') {
+                    window.location.href = '/login';
+                  } else {
+                    router.push('/login');
+                  }
                 }}
                 className="inline-flex items-center space-x-1.5 px-3.5 py-1.5 rounded-lg bg-[#E31837] hover:bg-red-700 text-xs font-bold text-white shadow-sm"
               >
@@ -331,7 +349,7 @@ const AdminTransactionsPage = () => {
       <div>
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <div className="space-y-6">
-            
+
             {/* Header */}
             <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
               <div>
@@ -362,9 +380,8 @@ const AdminTransactionsPage = () => {
                         <div className="flex items-center space-x-2">
                           <Shield className="w-4 h-4 text-primary-blue" />
                           <span className="text-xs font-semibold text-neutral-700">Website Lock:</span>
-                          <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${
-                            websiteOpen ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
-                          }`}>
+                          <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${websiteOpen ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                            }`}>
                             {websiteOpen ? 'Open' : 'Locked'}
                           </span>
                         </div>
@@ -399,9 +416,8 @@ const AdminTransactionsPage = () => {
                         <div className="flex items-center space-x-2">
                           <TrendingUp className="w-4 h-4 text-primary-blue" />
                           <span className="text-xs font-semibold text-neutral-700">Spending Overview:</span>
-                          <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${
-                            showSpendingOverview ? 'bg-green-100 text-green-700' : 'bg-neutral-200 text-neutral-700'
-                          }`}>
+                          <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${showSpendingOverview ? 'bg-green-100 text-green-700' : 'bg-neutral-200 text-neutral-700'
+                            }`}>
                             {showSpendingOverview ? 'Visible' : 'Hidden'}
                           </span>
                         </div>
@@ -452,7 +468,7 @@ const AdminTransactionsPage = () => {
             </Card>
 
             {/* Transactions Table */}
-            <Card 
+            <Card
               title={`${isSuperAdmin ? 'All Transactions' : 'Your Users\' Transactions'} (${filteredTransactions.length})`}
               subtitle="Full transaction records"
             >
@@ -496,9 +512,8 @@ const AdminTransactionsPage = () => {
                             </td>
                             <td className="py-3 px-4 text-neutral-800">
                               <div className="flex items-center space-x-2">
-                                <div className={`w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 ${
-                                  isCredit ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
-                                }`}>
+                                <div className={`w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 ${isCredit ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                                  }`}>
                                   {isCredit ? <ArrowDownRight className="w-3.5 h-3.5" /> : <ArrowUpRight className="w-3.5 h-3.5" />}
                                 </div>
                                 <span className="font-semibold">{tx.description}</span>
@@ -560,9 +575,8 @@ const AdminTransactionsPage = () => {
                       <div key={tx.id} className="py-3.5 space-y-2">
                         <div className="flex items-start justify-between">
                           <div className="flex items-start space-x-2.5 min-w-0">
-                            <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 ${
-                              isCredit ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
-                            }`}>
+                            <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 ${isCredit ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                              }`}>
                               {isCredit ? <ArrowDownRight className="w-4 h-4" /> : <ArrowUpRight className="w-4 h-4" />}
                             </div>
                             <div className="min-w-0">
@@ -867,6 +881,20 @@ const AdminTransactionsPage = () => {
           </div>
         </div>
       )}
+
+      <AdminChangePasswordModal
+        isOpen={showAdminPassModal}
+        onClose={() => setShowAdminPassModal(false)}
+        userEmail={user?.email || ''}
+        onSuccess={(data) => {
+          if (data?.user && updateUser) {
+            updateUser({ ...data.user, mustChangePassword: false });
+          }
+          if (data?.user?.adminPermissions) {
+            setLivePermissions(data.user.adminPermissions);
+          }
+        }}
+      />
 
     </div>
   );
