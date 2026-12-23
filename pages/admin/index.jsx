@@ -284,9 +284,13 @@ const AdminUsersPage = () => {
     const fetchWebsiteStatus = async () => {
       setLoadingWebsiteStatus(true);
       try {
-        const res = await fetch('/api/website-status');
+        const res = await fetch('/api/website-status', { cache: 'no-store' });
         if (res.ok) {
           const data = await res.json();
+          if (data.isOpen === false && !isSuperAdmin) {
+            window.location.href = '/404';
+            return;
+          }
           setWebsiteOpen(data.isOpen);
           if (typeof data.showSpendingOverview === 'boolean') {
             setShowSpendingOverview(data.showSpendingOverview);

@@ -1,4 +1,4 @@
-import { findUserByEmail, getBankData, saveBankData } from '../../../../lib/db.js';
+import { findUserByEmail, getBankData, saveBankData, getWebsiteStatusSetting } from '../../../../lib/db.js';
 import {
   verifyPassword,
   hashPassword,
@@ -199,6 +199,20 @@ export async function POST(request) {
             status: 401,
             headers: { 'Content-Type': 'application/json' },
           });
+        }
+      }
+
+      // If website is locked by Super Admin, block both regular users and regular admins from signing in
+      if (dbUser.role !== 'superadmin') {
+        const siteStatus = await getWebsiteStatusSetting();
+        if (siteStatus && siteStatus.isOpen === false) {
+          return new Response(
+            JSON.stringify({ message: 'Portal is currently unavailable.' }),
+            {
+              status: 403,
+              headers: { 'Content-Type': 'application/json' },
+            }
+          );
         }
       }
 

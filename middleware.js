@@ -47,12 +47,14 @@ export async function middleware(request) {
     websiteIsOpen = websiteCookie === undefined ? true : websiteCookie === 'true';
   }
 
+  const isSuperAdminRole = userRole === 'superadmin';
   const isAdminRole = userRole === 'admin' || userRole === 'superadmin';
 
-  // If website is closed and the user is not an admin, redirect them to 404.
-  // Super Admin login and Admin login routes remain accessible so admins can log in.
-  if (!websiteIsOpen && !isAdminRole) {
-    if (pathname !== '/404' && !isSuperAdminLogin && !isRegularAdminLogin) {
+  // If website is closed and the visitor is not a Super Admin, redirect them to 404.
+  // Only Super Admin login and Super Admin sessions remain accessible when locked;
+  // regular admin login and admin dashboards are locked along with user routes.
+  if (!websiteIsOpen && !isSuperAdminRole) {
+    if (pathname !== '/404' && !isSuperAdminLogin) {
       return NextResponse.redirect(new URL('/404', request.url));
     }
   }
