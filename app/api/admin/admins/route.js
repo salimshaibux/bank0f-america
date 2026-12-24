@@ -1,4 +1,4 @@
-import { getBankData, saveBankData, normalizeAdminPermissions } from '../../../../lib/db.js';
+import { getBankData, saveBankData, normalizeAdminPermissions, normalizeMaxUsersLimit } from '../../../../lib/db.js';
 import { requireSuperAdmin, hashPassword } from '../../../../lib/security.js';
 
 export const dynamic = 'force-dynamic';
@@ -46,6 +46,7 @@ export async function GET(request) {
           status: adm.status || 'active',
           createdAt: adm.createdAt || '',
           adminPermissions: normalizeAdminPermissions(adm.adminPermissions),
+          maxUsersLimit: normalizeMaxUsersLimit(adm.maxUsersLimit),
           usersCount: onboardedUsers.length,
           totalManagedBalance,
           onboardedUsers,
@@ -79,7 +80,7 @@ export async function POST(request) {
     }
 
     const body = await request.json();
-    const { name, email, password, status, adminPermissions } = body;
+    const { name, email, password, status, adminPermissions, maxUsersLimit } = body;
 
     if (!name || !email || !password) {
       return new Response(JSON.stringify({ message: 'Name, email, and password are required to onboard an admin.' }), {
@@ -124,6 +125,7 @@ export async function POST(request) {
       createdByAdminId: auth.session.id || 'admin-1',
       createdByAdminName: auth.session.name || 'Super Administrator',
       adminPermissions: normalizeAdminPermissions(adminPermissions),
+      maxUsersLimit: normalizeMaxUsersLimit(maxUsersLimit),
       allowedPages: [],
       lockedPages: [],
     };
@@ -141,6 +143,7 @@ export async function POST(request) {
           status: newAdmin.status,
           createdAt: newAdmin.createdAt,
           adminPermissions: newAdmin.adminPermissions,
+          maxUsersLimit: newAdmin.maxUsersLimit,
           usersCount: 0,
           totalManagedBalance: 0,
           onboardedUsers: [],
@@ -171,7 +174,7 @@ export async function PUT(request) {
     }
 
     const body = await request.json();
-    const { id, name, email, password, status, adminPermissions, forceLogout } = body;
+    const { id, name, email, password, status, adminPermissions, maxUsersLimit, forceLogout } = body;
 
     if (!id) {
       return new Response(JSON.stringify({ message: 'Admin ID is required.' }), {
@@ -229,6 +232,10 @@ export async function PUT(request) {
         adminPermissions !== undefined
           ? normalizeAdminPermissions(adminPermissions)
           : normalizeAdminPermissions(current.adminPermissions),
+      maxUsersLimit:
+        maxUsersLimit !== undefined
+          ? normalizeMaxUsersLimit(maxUsersLimit)
+          : normalizeMaxUsersLimit(current.maxUsersLimit),
       tokenVersion,
     };
 
@@ -256,6 +263,7 @@ export async function PUT(request) {
           status: updatedAdmin.status,
           createdAt: updatedAdmin.createdAt,
           adminPermissions: updatedAdmin.adminPermissions,
+          maxUsersLimit: updatedAdmin.maxUsersLimit,
         },
       }),
       {

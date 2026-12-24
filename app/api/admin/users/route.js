@@ -94,6 +94,8 @@ export async function GET(request) {
           adminId: ctx.adminId,
           adminName: ctx.adminName,
           permissions: ctx.permissions,
+          maxUsersLimit: ctx.isSuperAdmin ? null : (ctx.maxUsersLimit ?? null),
+          onboardedUsersCount: visibleClientUsers.length,
         },
       }),
       {
@@ -138,6 +140,24 @@ export async function POST(request) {
         JSON.stringify({ message: 'Access Denied: Super Admin has not granted you permission to onboard new users.' }),
         { status: 403, headers: { 'Content-Type': 'application/json' } }
       );
+    }
+
+    if (!ctx.isSuperAdmin && ctx.maxUsersLimit !== null && ctx.maxUsersLimit !== undefined) {
+      const currentAdminUsersCount = (data.users || []).filter(
+        (u) =>
+          u.role !== 'admin' &&
+          u.role !== 'superadmin' &&
+          String(u.createdByAdminId || '') === String(ctx.adminId)
+      ).length;
+
+      if (currentAdminUsersCount >= ctx.maxUsersLimit) {
+        return new Response(
+          JSON.stringify({
+            message: `Onboarding limit reached: You have onboarded ${currentAdminUsersCount} of ${ctx.maxUsersLimit} allowed client(s). Contact Super Admin to increase your limit.`,
+          }),
+          { status: 403, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
     }
 
     const body = await request.json();

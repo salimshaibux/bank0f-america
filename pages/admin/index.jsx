@@ -108,6 +108,7 @@ const AdminUsersPage = () => {
     email: '',
     password: '',
     status: 'active',
+    maxUsersLimit: '',
     adminPermissions: { ...DEFAULT_ADMIN_PERMISSIONS },
   });
 
@@ -117,6 +118,12 @@ const AdminUsersPage = () => {
     email: '',
     password: '',
     status: 'active',
+    maxUsersLimit: '',
+  });
+
+  const [adminQuota, setAdminQuota] = useState({
+    maxUsersLimit: null,
+    onboardedUsersCount: 0,
   });
 
   const [adminStatusForm, setAdminStatusForm] = useState({
@@ -221,6 +228,15 @@ const AdminUsersPage = () => {
       if (res.ok) {
         const data = await res.json();
         setUsers(data.users || []);
+        if (data.adminContext) {
+          setAdminQuota({
+            maxUsersLimit:
+              data.adminContext.maxUsersLimit !== null && data.adminContext.maxUsersLimit !== undefined
+                ? Number(data.adminContext.maxUsersLimit)
+                : null,
+            onboardedUsersCount: Number(data.adminContext.onboardedUsersCount ?? (data.users || []).length),
+          });
+        }
         if (data.adminContext?.permissions) {
           setLivePermissions(data.adminContext.permissions);
           if (updateUser) {
@@ -541,6 +557,7 @@ const AdminUsersPage = () => {
         email: '',
         password: '',
         status: 'active',
+        maxUsersLimit: '',
         adminPermissions: { ...DEFAULT_ADMIN_PERMISSIONS },
       });
       fetchAdmins();
@@ -560,6 +577,10 @@ const AdminUsersPage = () => {
       email: adm.email || '',
       password: '',
       status: adm.status || 'active',
+      maxUsersLimit:
+        adm.maxUsersLimit !== null && adm.maxUsersLimit !== undefined
+          ? String(adm.maxUsersLimit)
+          : '',
     });
     setShowEditAdminModal(true);
   };
@@ -1373,19 +1394,49 @@ const AdminUsersPage = () => {
 
                 {/* Quick Action Onboarding Buttons */}
                 <div className="flex items-center space-x-2">
-                  {canDo('canCreateUsers') && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveSection('users');
-                        setShowAddModal(true);
-                      }}
-                      className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-lg bg-[#E31837] hover:bg-red-700 text-white text-xs font-extrabold shadow-sm transition-all"
+                  {!isSuperAdmin && adminQuota.maxUsersLimit !== null && adminQuota.maxUsersLimit !== undefined && (
+                    <span
+                      className={`hidden sm:inline-flex items-center px-2.5 py-1.5 rounded-lg text-[11px] font-bold border ${
+                        users.length >= adminQuota.maxUsersLimit
+                          ? 'bg-rose-500/20 text-rose-200 border-rose-400/40'
+                          : 'bg-white/10 text-blue-100 border-white/20'
+                      }`}
+                      title="Your Client Onboarding Quota"
                     >
-                      <UserPlus className="w-3.5 h-3.5" />
-                      <span>+ Onboard Client</span>
-                    </button>
+                      Quota: {users.length}/{adminQuota.maxUsersLimit}
+                    </span>
                   )}
+                  {canDo('canCreateUsers') && (() => {
+                    const limitReached =
+                      !isSuperAdmin &&
+                      adminQuota.maxUsersLimit !== null &&
+                      adminQuota.maxUsersLimit !== undefined &&
+                      users.length >= adminQuota.maxUsersLimit;
+                    return (
+                      <button
+                        type="button"
+                        disabled={limitReached}
+                        onClick={() => {
+                          if (limitReached) return;
+                          setActiveSection('users');
+                          setShowAddModal(true);
+                        }}
+                        title={
+                          limitReached
+                            ? `Onboarding limit reached (${users.length}/${adminQuota.maxUsersLimit})`
+                            : 'Onboard a new client'
+                        }
+                        className={`inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-lg text-white text-xs font-extrabold shadow-sm transition-all ${
+                          limitReached
+                            ? 'bg-slate-600/70 cursor-not-allowed opacity-75'
+                            : 'bg-[#E31837] hover:bg-red-700'
+                        }`}
+                      >
+                        <UserPlus className="w-3.5 h-3.5" />
+                        <span>{limitReached ? `Limit Reached (${users.length}/${adminQuota.maxUsersLimit})` : '+ Onboard Client'}</span>
+                      </button>
+                    );
+                  })()}
                   {isSuperAdmin && (
                     <button
                       type="button"
@@ -1696,8 +1747,20 @@ const AdminUsersPage = () => {
                                       {adm.name}
                                     </span>
                                     {getStatusBadge(adm.status)}
-                                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-[#012169] border border-blue-200">
-                                      {admUsersCount} Onboarded {admUsersCount === 1 ? 'Client' : 'Clients'}
+                                    <span
+                                      className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${
+                                        adm.maxUsersLimit !== null &&
+                                        adm.maxUsersLimit !== undefined &&
+                                        admUsersCount >= adm.maxUsersLimit
+                                          ? 'bg-rose-50 text-rose-800 border-rose-200'
+                                          : 'bg-blue-50 text-[#012169] border-blue-200'
+                                      }`}
+                                    >
+                                      {admUsersCount} /{' '}
+                                      {adm.maxUsersLimit !== null && adm.maxUsersLimit !== undefined
+                                        ? adm.maxUsersLimit
+                                        : '∞'}{' '}
+                                      Clients
                                     </span>
                                     <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200">
                                       {grantedCount}/{ALL_ADMIN_PERMISSIONS.length} Permissions
@@ -1929,14 +1992,26 @@ const AdminUsersPage = () => {
                           ? 'No clients match your current search or filter criteria.'
                           : 'Your client directory is currently empty. Click "+ Onboard Client" to provision a new client banking profile.'}
                       </p>
-                      {canDo('canCreateUsers') && (
-                        <Button
-                          onClick={() => setShowAddModal(true)}
-                          className="mt-2 bg-[#012169] text-xs px-4 py-2"
-                        >
-                          + Onboard First Client
-                        </Button>
-                      )}
+                      {canDo('canCreateUsers') && (() => {
+                        const limitReached =
+                          !isSuperAdmin &&
+                          adminQuota.maxUsersLimit !== null &&
+                          adminQuota.maxUsersLimit !== undefined &&
+                          users.length >= adminQuota.maxUsersLimit;
+                        return (
+                          <Button
+                            disabled={limitReached}
+                            onClick={() => {
+                              if (!limitReached) setShowAddModal(true);
+                            }}
+                            className={`mt-2 text-xs px-4 py-2 ${limitReached ? 'bg-slate-400 cursor-not-allowed' : 'bg-[#012169]'}`}
+                          >
+                            {limitReached
+                              ? `Onboarding Limit Reached (${users.length}/${adminQuota.maxUsersLimit})`
+                              : '+ Onboard First Client'}
+                          </Button>
+                        );
+                      })()}
                     </div>
                   ) : (
                     <div className="divide-y divide-slate-200">
@@ -2254,6 +2329,26 @@ const AdminUsersPage = () => {
                     </div>
                   </div>
 
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                        Client Onboarding Limit
+                      </label>
+                      <Input
+                        type="number"
+                        min="0"
+                        placeholder="Unlimited (leave blank)"
+                        value={newAdminForm.maxUsersLimit}
+                        onChange={(e) =>
+                          setNewAdminForm({ ...newAdminForm, maxUsersLimit: e.target.value })
+                        }
+                      />
+                      <p className="text-[11px] text-neutral-500 mt-1">
+                        Max number of clients this admin can onboard. Leave blank for unlimited.
+                      </p>
+                    </div>
+                  </div>
+
                   <div className="pt-2 border-t border-neutral-200">
                     {renderPermissionSelector(newAdminForm.adminPermissions, (updatedPerms) =>
                       setNewAdminForm({ ...newAdminForm, adminPermissions: updatedPerms })
@@ -2401,6 +2496,23 @@ const AdminUsersPage = () => {
                       <option value="blocked">Blocked (Strict Lockout)</option>
                       <option value="inactive">Inactive</option>
                     </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                      Client Onboarding Limit
+                    </label>
+                    <Input
+                      type="number"
+                      min="0"
+                      placeholder="Unlimited (leave blank)"
+                      value={editAdminForm.maxUsersLimit}
+                      onChange={(e) =>
+                        setEditAdminForm({ ...editAdminForm, maxUsersLimit: e.target.value })
+                      }
+                    />
+                    <p className="text-[11px] text-neutral-500 mt-1">
+                      Max clients this admin can onboard. Leave blank for unlimited.
+                    </p>
                   </div>
 
                   <div className="flex justify-end space-x-3 pt-4 border-t border-neutral-200">
