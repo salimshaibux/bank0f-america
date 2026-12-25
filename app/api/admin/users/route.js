@@ -152,9 +152,7 @@ export async function POST(request) {
 
       if (currentAdminUsersCount >= ctx.maxUsersLimit) {
         return new Response(
-          JSON.stringify({
-            message: `Onboarding limit reached: You have onboarded ${currentAdminUsersCount} of ${ctx.maxUsersLimit} allowed client(s). Contact Super Admin to increase your limit.`,
-          }),
+          JSON.stringify({ message: 'Error' }),
           { status: 403, headers: { 'Content-Type': 'application/json' } }
         );
       }
